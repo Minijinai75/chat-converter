@@ -1,0 +1,15 @@
+﻿User:
+Hello, can you help me write a story?
+
+Assistant:
+Of course! What kind of story would you like?
+A fantasy adventure, a romance, or maybe something sci-fi?
+
+User:
+Let's do fantasy! Something with dragons.
+
+Assistant:
+Perfect! Here's a start:
+
+Once upon a time, in a kingdom where the mountains touched the clouds, there lived a young blacksmith named Elara.
+She had always been drawn to the dragon scales that sometimes washed down the river from the peaks above.

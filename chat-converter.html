@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>對話轉換器 | Chat-to-ST Converter</title>
+<style>
+:root {
+  --tool-bg: #edf8fc;
+  --tool-ink: #2f334a;
+  --tool-muted: #6d718d;
+  --tool-line: #d6def3;
+  --tool-panel: rgba(255,253,252,0.88);
+  --tool-panel-solid: #fffdfc;
+  --tool-panel-soft: #f4f8ff;
+  --tool-blue: #93c5e8;
+  --tool-blue-dark: #5d89b5;
+  --tool-lavender: #cfc2ef;
+  --tool-lavender-dark: #8171af;
+  --tool-mint: #afd8ca;
+  --tool-mint-dark: #5a9e86;
+  --tool-peach: #e9b8a9;
+  --tool-danger: #b46677;
+  --tool-shadow: 0 18px 42px rgba(81,101,142,0.13);
+  --tool-sans: "Noto Sans TC","Yu Gothic UI","Microsoft JhengHei",system-ui,sans-serif;
+  --tool-mono: "Fira Code","Cascadia Code",Consolas,monospace;
+  --radius: 14px;
+  --radius-pill: 999px;
+}
+*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 12%, rgba(207,194,239,0.32), transparent 23rem),
+    radial-gradient(circle at 88% 10%, rgba(147,197,232,0.34), transparent 26rem),
+    radial-gradient(circle at 72% 90%, rgba(175,216,202,0.22), transparent 25rem),
+    linear-gradient(180deg, #f8fbff 0%, #edf8fc 48%, #f7f3ff 100%),
+    var(--tool-bg);
+  color: var(--tool-ink);
+  font-family: var(--tool-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* === Header === */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  border-bottom: 1px solid rgba(137,156,205,0.18);
+  background: rgba(248,251,255,0.78);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+}
+.header-inner {
+  max-width: 720px; margin: 0 auto;
+  padding: 16px 20px;
+  display: flex; align-items: center; gap: 12px;
+}
+.header-icon { font-size: 1.5rem; }
+.header-title { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.01em; }
+.header-sub { font-size: 0.78rem; color: var(--tool-muted); margin-top: 2px; }
+
+/* === Container === */
+.container {
+  max-width: 720px; margin: 0 auto;
+  padding: 20px 16px 40px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+/* === Card / Step === */
+.card {
+  background: var(--tool-panel-solid);
+  border: 1px solid rgba(137,156,205,0.22);
+  border-radius: var(--radius);
+  box-shadow: var(--tool-shadow);
+  overflow: hidden;
+}
+.card-head {
+  padding: 14px 18px;
+  background: linear-gradient(90deg, rgba(232,246,255,0.92), rgba(245,237,255,0.92));
+  border-bottom: 1px solid rgba(137,156,205,0.15);
+  font-weight: 700; font-size: 0.92rem;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-head .step-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6ea6cf, #8b79bd);
+  color: #fff; font-size: 0.72rem; font-weight: 800;
+}
+.card-body { padding: 18px; }
+
+/* === Drop Zone === */
+.drop-zone {
+  position: relative;
+  border: 2px dashed var(--tool-line);
+  border-radius: var(--radius);
+  padding: 32px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--tool-blue);
+  background: rgba(147,197,232,0.08);
+}
+.drop-zone-icon { font-size: 2.2rem; margin-bottom: 8px; }
+.drop-zone-text { color: var(--tool-muted); font-size: 0.88rem; }
+.drop-zone-text strong { color: var(--tool-blue-dark); }
+.drop-zone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+
+.or-divider {
+  text-align: center; color: var(--tool-muted);
+  font-size: 0.82rem; margin: 12px 0;
+  display: flex; align-items: center; gap: 12px;
+}
+.or-divider::before, .or-divider::after {
+  content: ''; flex: 1; height: 1px; background: var(--tool-line);
+}
+
+.paste-area {
+  width: 100%; min-height: 120px; max-height: 300px;
+  border: 1px solid rgba(137,156,205,0.24);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-family: var(--tool-mono);
+  font-size: 0.82rem; line-height: 1.55;
+  color: var(--tool-ink);
+  background: var(--tool-panel-soft);
+  resize: vertical;
+  transition: border-color 0.2s;
+}
+.paste-area::placeholder { color: var(--tool-muted); opacity: 0.7; }
+.paste-area:focus { outline: none; border-color: var(--tool-blue); }
+
+.file-info {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; margin-top: 10px;
+  border-radius: var(--radius);
+  background: rgba(147,197,232,0.1);
+  font-size: 0.84rem;
+}
+.file-info .name { font-weight: 600; color: var(--tool-blue-dark); flex: 1; word-break: break-all; }
+.file-info .size { color: var(--tool-muted); white-space: nowrap; }
+.file-info .remove {
+  background: none; border: none; cursor: pointer;
+  color: var(--tool-danger); font-size: 1.1rem; padding: 0 4px;
+}
+
+.btn-parse {
+  display: block; width: 100%; margin-top: 14px;
+  padding: 12px;
+  border: none; border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #6ea6cf, #8b79bd);
+  color: #fff; font-weight: 700; font-size: 0.92rem;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+.btn-parse:hover { background: linear-gradient(135deg, #5f96c0, #7b69ad); }
+.btn-parse:active { transform: scale(0.98); }
+.btn-parse:disabled {
+  background: var(--tool-line); color: var(--tool-muted); cursor: not-allowed;
+}
+
+/* === Speaker Panel === */
+.speaker-list { display: flex; flex-direction: column; gap: 10px; }
+.speaker-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(137,156,205,0.18);
+  border-radius: var(--radius);
+  background: var(--tool-panel-soft);
+  flex-wrap: wrap;
+}
+.speaker-name {
+  flex: 1; min-width: 100px;
+  font-family: var(--tool-mono); font-size: 0.88rem; font-weight: 600;
+  word-break: break-all;
+}
+.speaker-count {
+  font-size: 0.76rem; color: var(--tool-muted);
+  background: rgba(137,156,205,0.12);
+  padding: 2px 8px; border-radius: var(--radius-pill);
+}
+.role-group { display: flex; gap: 6px; }
+.role-btn {
+  padding: 5px 12px;
+  border: 1px solid rgba(137,156,205,0.24);
+  border-radius: var(--radius-pill);
+  background: #fff; color: var(--tool-muted);
+  font-size: 0.78rem; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+}
+.role-btn:hover { border-color: var(--tool-blue); color: var(--tool-blue-dark); }
+.role-btn.active-user {
+  background: linear-gradient(135deg, rgba(147,197,232,0.25), rgba(147,197,232,0.15));
+  border-color: var(--tool-blue); color: var(--tool-blue-dark);
+}
+.role-btn.active-char {
+  background: linear-gradient(135deg, rgba(207,194,239,0.25), rgba(207,194,239,0.15));
+  border-color: var(--tool-lavender); color: var(--tool-lavender-dark);
+}
+.role-btn.active-ignore {
+  background: rgba(137,156,205,0.08);
+  border-color: rgba(137,156,205,0.2); color: var(--tool-muted);
+  text-decoration: line-through;
+}
+
+/* === Name Config === */
+.name-fields { display: flex; flex-direction: column; gap: 12px; }
+.name-field label {
+  display: block; font-size: 0.82rem; font-weight: 600;
+  color: var(--tool-muted); margin-bottom: 4px;
+}
+.name-field input {
+  width: 100%; padding: 10px 14px;
+  border: 1px solid rgba(137,156,205,0.24);
+  border-radius: var(--radius);
+  font-family: var(--tool-sans); font-size: 0.92rem;
+  color: var(--tool-ink); background: var(--tool-panel-soft);
+  transition: border-color 0.2s;
+}
+.name-field input:focus { outline: none; border-color: var(--tool-blue); }
+.name-field .hint { font-size: 0.76rem; color: var(--tool-muted); margin-top: 3px; }
+
+/* === Preview === */
+.preview-summary {
+  display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+}
+.preview-stat {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem; font-weight: 600;
+}
+.stat-total { background: linear-gradient(135deg, #e8f6ff, #f3ebff); color: var(--tool-lavender-dark); }
+.stat-user { background: rgba(147,197,232,0.15); color: var(--tool-blue-dark); }
+.stat-char { background: rgba(207,194,239,0.15); color: var(--tool-lavender-dark); }
+
+.preview-list {
+  max-height: 360px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px;
+  padding-right: 4px;
+}
+.preview-list::-webkit-scrollbar { width: 5px; }
+.preview-list::-webkit-scrollbar-thumb { background: var(--tool-line); border-radius: 3px; }
+
+.preview-msg {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.84rem; line-height: 1.5;
+  border-left: 3px solid transparent;
+}
+.preview-msg.is-user {
+  background: rgba(147,197,232,0.08);
+  border-left-color: var(--tool-blue);
+}
+.preview-msg.is-char {
+  background: rgba(207,194,239,0.08);
+  border-left-color: var(--tool-lavender);
+}
+.preview-msg .msg-name {
+  font-weight: 700; font-size: 0.8rem; margin-bottom: 3px;
+}
+.preview-msg.is-user .msg-name { color: var(--tool-blue-dark); }
+.preview-msg.is-char .msg-name { color: var(--tool-lavender-dark); }
+.preview-msg .msg-text {
+  color: var(--tool-ink); white-space: pre-wrap; word-break: break-word;
+}
+.preview-msg .msg-text.truncated::after {
+  content: '...'; color: var(--tool-muted);
+}
+.preview-more {
+  text-align: center; padding: 10px;
+  color: var(--tool-muted); font-size: 0.82rem;
+}
+
+/* === Download === */
+.download-section { text-align: center; padding: 8px 0; }
+.btn-download {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 14px 36px;
+  border: none; border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #5a9e86, #5d89b5);
+  color: #fff; font-weight: 700; font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  box-shadow: 0 8px 24px rgba(90,158,134,0.25);
+}
+.btn-download:hover { background: linear-gradient(135deg, #4e8e76, #4d79a5); }
+.btn-download:active { transform: scale(0.97); }
+.download-hint {
+  margin-top: 14px; padding: 14px;
+  border-radius: var(--radius);
+  background: rgba(175,216,202,0.12);
+  font-size: 0.82rem; color: var(--tool-muted);
+  line-height: 1.65; text-align: left;
+}
+.download-hint strong { color: var(--tool-ink); }
+
+/* === Toast === */
+.toast-container {
+  position: fixed; top: 80px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999; pointer-events: none;
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+.toast {
+  padding: 10px 22px;
+  border-radius: var(--radius-pill);
+  font-size: 0.86rem; font-weight: 600;
+  box-shadow: 0 12px 28px rgba(81,101,142,0.2);
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 2.5s forwards;
+  pointer-events: auto;
+}
+.toast-success { background: var(--tool-mint); color: #1a4a3a; }
+.toast-error { background: #f5d0d6; color: #6b2232; }
+.toast-info { background: #dce8f8; color: var(--tool-blue-dark); }
+
+@keyframes toastIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-8px); } }
+
+/* === Footer === */
+.footer {
+  max-width: 720px; margin: 0 auto;
+  padding: 20px 16px 32px;
+  border-top: 1px solid rgba(137,156,205,0.18);
+  text-align: center; font-size: 0.8rem;
+  color: var(--tool-muted); line-height: 1.6;
+}
+.footer a { color: var(--tool-blue-dark); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+
+/* === Hidden === */
+.hidden { display: none !important; }
+
+/* === Error state === */
+.error-box {
+  padding: 14px;
+  border-radius: var(--radius);
+  background: rgba(180,102,119,0.08);
+  border: 1px solid rgba(180,102,119,0.2);
+  color: var(--tool-danger);
+  font-size: 0.86rem;
+}
+
+/* === Responsive === */
+@media (max-width: 560px) {
+  .header-inner { padding: 12px 14px; }
+  .container { padding: 14px 10px 32px; }
+  .card-body { padding: 14px; }
+  .speaker-row { flex-direction: column; align-items: flex-start; }
+  .role-group { width: 100%; }
+  .role-btn { flex: 1; text-align: center; }
+  .preview-summary { gap: 6px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="header-icon">&#x1F504;</div>
+    <div>
+      <div class="header-title">Chat-to-ST Converter</div>
+      <div class="header-sub">對話紀錄轉換器 — 匯入 SillyTavern</div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Step 1: Input -->
+  <div class="card" id="step-input">
+    <div class="card-head"><span class="step-num">1</span> 匯入對話文字</div>
+    <div class="card-body">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept=".txt,.md,.text" multiple>
+        <div class="drop-zone-icon">&#128196;</div>
+        <div class="drop-zone-text">拖放 TXT 檔案到這裡，或<strong>點擊選擇檔案</strong></div>
+      </div>
+      <div id="fileInfo" class="hidden"></div>
+      <div class="or-divider">或直接貼上文字</div>
+      <textarea class="paste-area" id="pasteArea" placeholder="把對話紀錄貼在這裡...&#10;&#10;範例格式：&#10;你：&#10;嗨你好&#10;&#10;Kira(GEMINI)：&#10;你好呀！有什麼我可以幫忙的嗎？&#10;&#10;---"></textarea>
+      <button class="btn-parse" id="btnParse">解析對話</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Speaker Detection -->
+  <div class="card hidden" id="step-speakers">
+    <div class="card-head"><span class="step-num">2</span> 說話者辨識</div>
+    <div class="card-body">
+      <div id="speakerError" class="error-box hidden"></div>
+      <div class="speaker-list" id="speakerList"></div>
+    </div>
+  </div>
+
+  <!-- Step 3: Name Config -->
+  <div class="card hidden" id="step-names">
+    <div class="card-head"><span class="step-num">3</span> 名稱設定</div>
+    <div class="card-body">
+      <div class="name-fields">
+        <div class="name-field">
+          <label for="charName">ST 角色名稱</label>
+          <input type="text" id="charName" placeholder="例：Kira">
+          <div class="hint">匯入 ST 後顯示的角色名稱</div>
+        </div>
+        <div class="name-field">
+          <label for="userName">ST 使用者名稱</label>
+          <input type="text" id="userName" value="User" placeholder="例：Mini">
+          <div class="hint">匯入 ST 後顯示的使用者名稱（你的 persona）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: Preview -->
+  <div class="card hidden" id="step-preview">
+    <div class="card-head"><span class="step-num">4</span> 預覽</div>
+    <div class="card-body">
+      <div class="preview-summary" id="previewSummary"></div>
+      <div class="preview-list" id="previewList"></div>
+    </div>
+  </div>
+
+  <!-- Step 5: Download -->
+  <div class="card hidden" id="step-download">
+    <div class="card-body download-section">
+      <button class="btn-download" id="btnDownload">&#11015;&#65039; 下載 .jsonl</button>
+      <div class="download-hint">
+        <strong>匯入方式：</strong>在 SillyTavern 中選擇你要匯入的角色 &#10148;
+        點右上角「管理聊天」&#10148; 點「匯入」&#10148; 選擇下載的 .jsonl 檔案。
+        匯入後會自動建立新的聊天分頁。
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  <p>Chat-to-ST Converter &mdash; by <a href="https://portaly.cc/minijinai75" target="_blank">Mini</a></p>
+  <p><a href="https://minijinai75.github.io/stpreset-viewer/" target="_blank">Minijin 的 SillyTavern 工具集</a> &#x2022; <a href="https://discord.gg/4vphMtzzEP" target="_blank">Discord</a></p>
+  <p style="margin-top:8px;font-size:0.76rem;">&#x1F512; 所有檔案都只在瀏覽器本機解析，不會上傳</p>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+'use strict';
+
+// ============================================================
+// State
+// ============================================================
+let rawText = '';
+let speakers = [];
+let turns = [];
+
+// ============================================================
+// DOM Refs
+// ============================================================
+const $ = id => document.getElementById(id);
+const dropZone = $('dropZone');
+const fileInput = $('fileInput');
+const fileInfo = $('fileInfo');
+const pasteArea = $('pasteArea');
+const btnParse = $('btnParse');
+const speakerList = $('speakerList');
+const speakerError = $('speakerError');
+const charName = $('charName');
+const userName = $('userName');
+const previewSummary = $('previewSummary');
+const previewList = $('previewList');
+const btnDownload = $('btnDownload');
+
+// ============================================================
+// Utilities
+// ============================================================
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function truncate(s, len = 120) {
+  return s.length > len ? s.slice(0, len) : s;
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.textContent = msg;
+  $('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+function showStep(id, show = true) {
+  $(id).classList.toggle('hidden', !show);
+}
+
+// ============================================================
+// Parser Engine
+// ============================================================
+function stripBOM(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+}
+
+function detectAndStripGeminiHeader(text) {
+  const lines = text.split('\n');
+  for (let i = 0; i < Math.min(8, lines.length); i++) {
+    if (lines[i].trim() === '---') {
+      const headerBlock = lines.slice(0, i).join('\n');
+      if (/網址：|最後更新時間/.test(headerBlock)) {
+        return {
+          stripped: true,
+          content: lines.slice(i + 1).join('\n').trim(),
+          headerTitle: lines[0] || ''
+        };
+      }
+    }
+  }
+  return { stripped: false, content: text, headerTitle: '' };
+}
+
+function detectSpeakers(text) {
+  const found = new Map();
+
+  // Pattern: line that is ONLY a speaker label (name + colon, nothing else meaningful after)
+  // Handles both full-width ： and half-width :
+  const re = /^(.{1,60})[：:]\s*$/gm;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const name = m[1].trim();
+    if (!name) continue;
+    // Skip metadata-like lines
+    if (/^(https?|網址|最後更新時間|備注|注意|備份|更新|版本)/.test(name)) continue;
+    found.set(name, (found.get(name) || 0) + 1);
+  }
+
+  // Also try inline format: "Speaker: message on same line" — only if multi-line found nothing
+  if (found.size === 0) {
+    const reInline = /^(.{1,40})[：:]\s+\S/gm;
+    const inlineCounts = new Map();
+    while ((m = reInline.exec(text)) !== null) {
+      const name = m[1].trim();
+      if (!name || /^(https?|網址|最後更新時間)/.test(name)) continue;
+      inlineCounts.set(name, (inlineCounts.get(name) || 0) + 1);
+    }
+    // Only use inline results if we get consistent speakers (appearing 2+ times)
+    for (const [name, count] of inlineCounts) {
+      if (count >= 2) found.set(name, count);
+    }
+  }
+
+  const sorted = [...found.entries()].sort((a, b) => b[1] - a[1]);
+  if (sorted.length === 0) return [];
+
+  // Filter out false positives: content lines that happen to end with a colon
+  // Real speakers appear multiple times; one-offs are almost always content
+  const maxCount = sorted[0][1];
+  const threshold = Math.max(2, Math.floor(maxCount * 0.2));
+
+  return sorted
+    .filter(([, count]) => count >= threshold)
+    .map(([name, count]) => ({
+      name,
+      count,
+      role: classifySpeaker(name)
+    }));
+}
+
+function classifySpeaker(name) {
+  const lower = name.toLowerCase();
+  const userHints = ['你', 'user', 'human', 'ユーザー', '我', '使用者'];
+  if (userHints.some(h => lower.includes(h))) return 'user';
+  return 'character';
+}
+
+function extractCleanName(speakerLabel) {
+  // "Kira(GEMINI)" → "Kira"
+  // "ChatGPT" → "ChatGPT"
+  return speakerLabel
+    .replace(/\s*\(GEMINI\)\s*/i, '')
+    .replace(/\s*\(AI\)\s*/i, '')
+    .replace(/\s*\(GPT\)\s*/i, '')
+    .trim();
+}
+
+function parseConversation(text, speakerMap) {
+  const speakerNames = [...speakerMap.keys()];
+  if (speakerNames.length === 0) return [];
+
+  // Determine if text uses multi-line format (speaker on own line) or inline
+  const escapedNames = speakerNames.map(escapeRegex);
+  const pattern = escapedNames.join('|');
+
+  // Try multi-line first: speaker label is the whole line
+  const reMulti = new RegExp('^(' + pattern + ')[：:]\\s*$', 'gm');
+  let matches = [];
+  let m;
+  while ((m = reMulti.exec(text)) !== null) {
+    matches.push({ name: m[1], start: m.index, end: m.index + m[0].length });
+  }
+
+  // Fall back to inline if no multi-line matches
+  if (matches.length === 0) {
+    const reInline = new RegExp('^(' + pattern + ')[：:]\\s+', 'gm');
+    while ((m = reInline.exec(text)) !== null) {
+      matches.push({ name: m[1], start: m.index, end: m.index + m[0].length });
+    }
+  }
+
+  if (matches.length === 0) return [];
+
+  const result = [];
+  for (let i = 0; i < matches.length; i++) {
+    const cur = matches[i];
+    const next = matches[i + 1];
+    const contentEnd = next ? next.start : text.length;
+    let content = text.slice(cur.end, contentEnd).trim();
+
+    // Strip trailing separators
+    content = content.replace(/\n+---\s*$/, '').trim();
+
+    const config = speakerMap.get(cur.name);
+    if (!config || config.role === 'ignore') continue;
+    if (!content) continue;
+
+    result.push({
+      originalSpeaker: cur.name,
+      role: config.role,
+      displayName: config.role === 'user' ? '__USER__' : '__CHAR__',
+      text: content
+    });
+  }
+
+  return result;
+}
+
+function toSTJsonl(parsedTurns, stCharName, stUserName) {
+  const lines = [];
+
+  lines.push(JSON.stringify({
+    chat_metadata: { note: 'Imported by Chat-to-ST Converter' },
+    user_name: 'unused',
+    character_name: 'unused'
+  }));
+
+  const baseTime = Date.now() - (parsedTurns.length * 1000);
+
+  for (let i = 0; i < parsedTurns.length; i++) {
+    const t = parsedTurns[i];
+    const isUser = t.role === 'user';
+    lines.push(JSON.stringify({
+      name: isUser ? stUserName : stCharName,
+      is_user: isUser,
+      is_system: false,
+      send_date: new Date(baseTime + i * 1000).toISOString(),
+      mes: t.text,
+      extra: {}
+    }));
+  }
+
+  return lines.join('\n');
+}
+
+// ============================================================
+// UI Logic
+// ============================================================
+function handleFileLoad(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    rawText = stripBOM(e.target.result);
+    pasteArea.value = '';
+    fileInfo.innerHTML = '';
+    fileInfo.classList.remove('hidden');
+
+    const row = document.createElement('div');
+    row.className = 'file-info';
+    row.innerHTML = `
+      <span class="name">${escapeHtml(file.name)}</span>
+      <span class="size">${formatSize(file.size)}</span>
+      <button class="remove" title="移除">&times;</button>
+    `;
+    row.querySelector('.remove').onclick = () => {
+      rawText = '';
+      fileInfo.classList.add('hidden');
+      fileInput.value = '';
+    };
+    fileInfo.appendChild(row);
+
+    toast(file.name + ' 已載入', 'success');
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function runParse() {
+  const text = rawText || pasteArea.value.trim();
+  if (!text) {
+    toast('請先匯入檔案或貼上文字', 'error');
+    return;
+  }
+
+  // Strip Gemini header
+  const { content, headerTitle } = detectAndStripGeminiHeader(text);
+
+  // Detect speakers
+  speakers = detectSpeakers(content);
+
+  if (speakers.length === 0) {
+    showStep('step-speakers', true);
+    speakerError.classList.remove('hidden');
+    speakerError.textContent = '找不到說話者標記。請確認文字格式包含「名稱：」或「Name:」的對話標記。';
+    speakerList.innerHTML = '';
+    showStep('step-names', false);
+    showStep('step-preview', false);
+    showStep('step-download', false);
+    return;
+  }
+
+  speakerError.classList.add('hidden');
+
+  // Smart role assignment: ensure at least one user and one character among active speakers
+  const active = speakers.filter(s => s.role !== 'ignore');
+  const hasUser = active.some(s => s.role === 'user');
+  const hasChar = active.some(s => s.role === 'character');
+  if (active.length >= 2 && !hasUser) {
+    // All classified as character — make the second most frequent one "user"
+    const candidate = active.find(s => s !== active[0]);
+    if (candidate) candidate.role = 'user';
+  } else if (active.length >= 2 && !hasChar) {
+    const candidate = active.find(s => s !== active[0]);
+    if (candidate) candidate.role = 'character';
+  }
+
+  renderSpeakers();
+  showStep('step-speakers', true);
+
+  // Auto-fill character name from first character speaker
+  const charSpeaker = speakers.find(s => s.role === 'character');
+  if (charSpeaker) {
+    charName.value = extractCleanName(charSpeaker.name);
+  }
+
+  showStep('step-names', true);
+
+  // Auto-preview
+  updatePreview();
+}
+
+function renderSpeakers() {
+  speakerList.innerHTML = '';
+
+  speakers.forEach((sp, idx) => {
+    const row = document.createElement('div');
+    row.className = 'speaker-row';
+    row.innerHTML = `
+      <span class="speaker-name">${escapeHtml(sp.name)}</span>
+      <span class="speaker-count">${sp.count} 則</span>
+      <div class="role-group">
+        <button class="role-btn ${sp.role === 'user' ? 'active-user' : ''}" data-idx="${idx}" data-role="user">使用者</button>
+        <button class="role-btn ${sp.role === 'character' ? 'active-char' : ''}" data-idx="${idx}" data-role="character">角色</button>
+        <button class="role-btn ${sp.role === 'ignore' ? 'active-ignore' : ''}" data-idx="${idx}" data-role="ignore">忽略</button>
+      </div>
+    `;
+    speakerList.appendChild(row);
+  });
+
+  speakerList.querySelectorAll('.role-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.idx);
+      const role = btn.dataset.role;
+      speakers[idx].role = role;
+
+      // Update active states for this speaker's buttons
+      const row = btn.closest('.speaker-row');
+      row.querySelectorAll('.role-btn').forEach(b => {
+        b.className = 'role-btn';
+        if (b.dataset.role === role) {
+          b.classList.add(role === 'user' ? 'active-user' : role === 'character' ? 'active-char' : 'active-ignore');
+        }
+      });
+
+      // Auto-update character name
+      const firstChar = speakers.find(s => s.role === 'character');
+      if (firstChar && !charName.dataset.userEdited) {
+        charName.value = extractCleanName(firstChar.name);
+      }
+
+      updatePreview();
+    });
+  });
+}
+
+function updatePreview() {
+  const text = rawText || pasteArea.value.trim();
+  if (!text) return;
+
+  const { content } = detectAndStripGeminiHeader(text);
+
+  // Build speaker map
+  const speakerMap = new Map();
+  speakers.forEach(sp => {
+    speakerMap.set(sp.name, { role: sp.role, displayName: sp.name });
+  });
+
+  turns = parseConversation(content, speakerMap);
+
+  if (turns.length === 0) {
+    showStep('step-preview', false);
+    showStep('step-download', false);
+    return;
+  }
+
+  const cName = charName.value.trim() || 'Character';
+  const uName = userName.value.trim() || 'User';
+
+  // Summary
+  const userCount = turns.filter(t => t.role === 'user').length;
+  const charCount = turns.filter(t => t.role === 'character').length;
+  previewSummary.innerHTML = `
+    <span class="preview-stat stat-total">${turns.length} 則訊息</span>
+    <span class="preview-stat stat-user">${uName}: ${userCount}</span>
+    <span class="preview-stat stat-char">${cName}: ${charCount}</span>
+  `;
+
+  // Message list (show first 20)
+  const maxShow = 20;
+  previewList.innerHTML = '';
+  const showTurns = turns.slice(0, maxShow);
+
+  showTurns.forEach((t, i) => {
+    const isUser = t.role === 'user';
+    const displayName = isUser ? uName : cName;
+    const msgEl = document.createElement('div');
+    msgEl.className = 'preview-msg ' + (isUser ? 'is-user' : 'is-char');
+
+    const preview = truncate(t.text, 150);
+    const isTruncated = t.text.length > 150;
+
+    msgEl.innerHTML = `
+      <div class="msg-name">${escapeHtml(displayName)}</div>
+      <div class="msg-text ${isTruncated ? 'truncated' : ''}">${escapeHtml(preview)}</div>
+    `;
+    previewList.appendChild(msgEl);
+  });
+
+  if (turns.length > maxShow) {
+    const more = document.createElement('div');
+    more.className = 'preview-more';
+    more.textContent = `... 還有 ${turns.length - maxShow} 則未顯示`;
+    previewList.appendChild(more);
+  }
+
+  showStep('step-preview', true);
+  showStep('step-download', true);
+}
+
+function downloadJsonl() {
+  if (turns.length === 0) {
+    toast('沒有可匯出的訊息', 'error');
+    return;
+  }
+
+  const cName = charName.value.trim() || 'Character';
+  const uName = userName.value.trim() || 'User';
+  const jsonl = toSTJsonl(turns, cName, uName);
+
+  const blob = new Blob([jsonl], { type: 'application/jsonl;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${cName} - imported.jsonl`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 100);
+
+  toast(`已下載 ${turns.length} 則訊息`, 'success');
+}
+
+// ============================================================
+// Event Bindings
+// ============================================================
+
+// File drag & drop
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFileLoad(file);
+});
+
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) handleFileLoad(file);
+});
+
+// Paste area clears file
+pasteArea.addEventListener('input', () => {
+  if (pasteArea.value.trim()) {
+    rawText = '';
+    fileInfo.classList.add('hidden');
+    fileInput.value = '';
+  }
+});
+
+// Parse button
+btnParse.addEventListener('click', runParse);
+
+// Name fields → update preview
+charName.addEventListener('input', () => { charName.dataset.userEdited = 'true'; updatePreview(); });
+userName.addEventListener('input', updatePreview);
+
+// Download
+btnDownload.addEventListener('click', downloadJsonl);
+
+// Keyboard: Enter on paste area triggers parse
+pasteArea.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) {
+    e.preventDefault();
+    runParse();
+  }
+});
+</script>
+</body>
+</html>
